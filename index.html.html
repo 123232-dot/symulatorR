@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Szpital Kliniczny – Oddział Ratunkowy i Diagnostyczny</title>
+<meta name="claude:search" content="Symulator pracy lekarza na oddziale ratunkowym po polsku. Zarządzasz czterema łóżkami naraz, zlecasz badania i leki, a czas oddziału płynie z każdą akcją. Ciemny, medyczny interfejs w granacie i seledynie, w klimacie serialu o chirurgach.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={theme:{extend:{colors:{ink:'#0a1424',navy:'#11233b',steel:'#1b3250',line:'#2a4468',mist:'#9db2c9',sele:'#86d4b5',warn:'#e8b04a',crit:'#ef6a6a'}}}}</script>
+<style>
+:root{box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{background:#0a1424;color:#dbe6f2;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.serif{font-family:'Newsreader',Georgia,serif}
+button:focus-visible{outline:2px solid #86d4b5;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect}=React;
+const KEY='ed-sim-v1';
+const Q=['It’s a beautiful day to save lives.','Push one epi, let’s move!','Nie panikuj, sprawdź najpierw parametry.','Zapytaj pielęgniarkę – widziała więcej niż karta.','Każda minuta ma znaczenie, ale nie każda decyzja musi być pośpieszna.','Najpierw ABC, potem diagnoza.'];
+const RANKS=[['Stażysta',0],['Rezydent',150],['Starszy Rezydent',400],['Lekarz Prowadzący',800],['Ordynator',1400]];
+const TESTS={
+'Hematologia i podstawowe':[['morf','Morfologia z rozmazem',30],['ob','OB',45],['crp','CRP',30],['pct','Prokalcytonina',45],['mocz','Badanie ogólne moczu',30]],
+'Biochemia i metabolizm':[['jon','Jonogram (Na, K, Cl, Mg)',20],['glu','Glukoza',5],['krea','Kreatynina',20],['moc','Mocznik',20],['egfr','eGFR',20],['bil','Bilirubina',30],['ast','AST',30],['alt','ALT',30],['ggtp','GGTP',30],['alp','ALP',30],['amy','Amylaza',30],['lip','Lipaza',30],['alb','Albumina',30],['bc','Białko całkowite',30],['cpk','CPK',30],['ldh','LDH',30],['wap','Wapń całkowity i zjonizowany',15],['fosf','Fosfor',20],['amon','Amoniak',20],['etoh','Alkohol etylowy we krwi',25],['tsh','TSH',45],['bhcg','β-hCG',20],['para','Poziom paracetamolu',30]],
+'Koagulologia':[['inr','INR',20],['pt','PT',20],['aptt','APTT',20],['fib','Fibrynogen',25],['dd','D-dimery',25]],
+'Kardiologia i równowaga kwasowo-zasadowa':[['tn','Troponina hs',20],['ckmb','CK-MB',25],['bnp','NT-proBNP',30],['abg','Gazometria krwi tętniczej (ABG)',8],['lac','Mleczany',8]],
+'Diagnostyka obrazowa i czynnościowa':[['ekg','EKG 12-odprowadzeniowe',3],['rtg','RTG klatki piersiowej',15],['rtgj','RTG przeglądowe jamy brzusznej',15],['usg','USG jamy brzusznej / FAST',15],['echo','Echo serca przyłóżkowe',10],['tkg','TK głowy',25],['angio','Angio-TK klatki piersiowej',30],['tkj','TK jamy brzusznej z kontrastem',35],['tox','Test toksykologiczny moczu',15],['tkkl','TK klatki piersiowej bez kontrastu',30],['mrg','MR głowy',60]]};
+const NURS=[['wenf','Założenie 2 wkłuć obwodowych',4],['cew','Cewnikowanie pęcherza + godzinowa zbiórka moczu',8],['sonda','Założenie sondy żołądkowej',6],['o2w','Tlenoterapia – wąsy',2],['o2m','Tlenoterapia – maska z rezerwuarem',2],['mon','Podłączenie kardiomonitora ciągłego',2],['grupa','Pobranie krwi na grupę i próbę krzyżową',5],['zgoda','Zgoda na zabieg i przygotowanie pola operacyjnego',10],['dren','Drenaż opłucnej (odbarczenie odmy)',10],['went','Wspomaganie oddechu workiem / intubacja',5]];
+const DRUGS=['pwe|PWE 500 ml i.v.','nacl|NaCl 0,9% 500 ml i.v.','par|Paracetamol i.v.','met|Metamizol i.v.','mor|Morfina i.v.','cef|Ceftriakson i.v.','mtz|Metronidazol i.v.','adr|Adrenalina i.m./i.v.','nor|Noradrenalina – wlew','ntg|Nitrogliceryna','asa|ASA + Klopidogrel','hep|Heparyna','fur|Furosemid i.v.','sal|Salbutamol – nebulizacja','hyd|Hydrokortyzon i.v.','ins|Insulina krótko działająca i.v.','nal|Nalokson i.v. (miareczkowany)','gluk|Glukoza 20% i.v.','kcl|Potas i.v. (wlew)','mg|Magnez i.v.','nac|N-acetylocysteina i.v.','weg|Węgiel aktywny p.o.','ond|Ondansetron i.v.','pant|Pantoprazol i.v.','diaz|Diazepam i.v.','txa|Kwas traneksamowy i.v.','amio|Amiodaron i.v.','esm|Esmolol i.v.','atr|Atropina i.v.','ca|Glukonian wapnia i.v.','dex|Deksametazon i.v.'].map(s=>{const[a,b]=s.split('|');return[a,b,3]});
+const ALL={};
+Object.entries(TESTS).forEach(([cat,a])=>a.forEach(([id,name,min])=>ALL[id]={id,name,min:Math.max(1,Math.round(min/5)),cat}));
+NURS.forEach(([id,name,min])=>ALL[id]={id,name,min});DRUGS.forEach(([id,name,min])=>ALL[id]={id,name,min});
+const COST=Object.fromEntries('morf:12,ob:6,crp:15,pct:90,mocz:10,jon:25,glu:5,krea:8,moc:8,egfr:8,bil:8,ast:8,alt:8,ggtp:8,alp:8,amy:15,lip:20,alb:10,bc:8,inr:15,pt:15,aptt:15,fib:20,dd:60,tn:55,ckmb:35,bnp:130,abg:40,lac:30,ekg:30,rtg:60,rtgj:55,usg:120,echo:200,tkg:400,angio:700,tkj:650,wenf:20,cew:40,sonda:30,o2w:15,o2m:25,mon:40,grupa:80,zgoda:50,dren:400,went:150,pwe:8,nacl:6,par:8,met:6,mor:12,cef:14,mtz:10,adr:8,nor:60,ntg:10,asa:12,hep:25,fur:6,sal:12,hyd:20,ins:20,nal:60,gluk:8,kcl:15,mg:12,nac:90,weg:15,ond:8,pant:15,diaz:10,txa:35,amio:45,esm:40,atr:6,ca:15,dex:8,cpk:10,ldh:10,wap:8,fosf:8,amon:40,etoh:30,tsh:20,bhcg:20,para:35,tox:50,tkkl:450,mrg:900'.split(',').map(s=>{const[a,b]=s.split(':');return[a,+b]}));
+const INFO={
+pwe:'Wieloelektrolitowy płyn zbilansowany (krystaloid). Wskazania: hipowolemia, resuscytacja płynowa, zapalenie trzustki, sepsa. Uwagi: ostrożnie w niewydolności serca; 500 ml w 15–30 min i ocena odpowiedzi.',
+nacl:'NaCl 0,9%. Wskazania: hipowolemia, DKA (płyn startowy), rozcieńczanie leków. Uwaga: duże objętości dają kwasicę hiperchloremiczną – zbilansowane krystaloidy bywają lepsze.',
+par:'Paracetamol 1 g i.v. (max 4 g/dobę). Lek przeciwbólowy i przeciwgorączkowy. Ostrożnie w niewydolności wątroby, niedożywieniu i zatruciu amatoksynami.',
+met:'Metamizol 1–2 g i.v. powoli. Silny nieopioidowy lek przeciwbólowy i rozkurczowy. Ryzyko hipotonii przy szybkim podaniu; unikaj w hipotensji.',
+mor:'Morfina 2–4 mg i.v. miareczkowana. Silna analgezja (zawał, uraz, trzustka). Ryzyko depresji oddechowej i hipotonii; przeciwwskazana przy depresji oddechowej po opioidach.',
+cef:'Ceftriakson 2 g i.v. Cefalosporyna III gen.: sepsa, ZUM, zapalenie płuc, profilaktyka okołooperacyjna. Uwaga: alergia na beta-laktamy; podaj po pobraniu posiewów, nie opóźniaj w sepsie.',
+mtz:'Metronidazol 500 mg i.v. Zakażenia beztlenowe i jamy brzusznej, okołooperacyjnie. Uwaga: interakcja z alkoholem, neurotoksyczność przy długim stosowaniu.',
+adr:'Adrenalina: anafilaksja 0,5 mg i.m. w udo, NZK 1 mg i.v. co 3–5 min. Silny wazopresor. Uwaga: nasila arytmie i nadciśnienie – nie w zatruciu kofeiną i sympatykomimetykami.',
+nor:'Noradrenalina we wlewie. Wazopresor 1. rzutu we wstrząsie septycznym (cel MAP ≥65 mmHg). Podawaj po wstępnej płynoterapii; ryzyko martwicy przy wynaczynieniu.',
+ntg:'Nitrogliceryna s.l./i.v. Zmniejsza obciążenie wstępne. Wskazania: ból wieńcowy, ostra niewydolność serca. Przeciwwskazana: hipotonia, zawał prawej komory, inhibitory PDE-5 w ostatnich 24–48 h.',
+asa:'ASA 300 mg + inhibitor P2Y12. Podwójna terapia przeciwpłytkowa w ostrym zespole wieńcowym. Uwaga: aktywne krwawienie, rozwarstwienie aorty, uraz.',
+hep:'Heparyna niefrakcjonowana (bolus 60–80 j./kg). Zawał z pPCI, zatorowość płucna. Uwaga: krwawienie, koagulopatia, uraz; kontroluj APTT.',
+fur:'Furosemid 20–40 mg i.v. Diuretyk pętlowy w kardiogennym obrzęku płuc. Nie stosuj w hipowolemii, zawale prawej komory, zatorowości płucnej i toksycznym obrzęku płuc; kontroluj K.',
+sal:'Salbutamol w nebulizacji 2,5–5 mg. Rozkurcz oskrzeli (astma, POChP, inhalacja drażniących). Uwaga: tachykardia i hipokaliemia.',
+hyd:'Hydrokortyzon 100–200 mg i.v. Anafilaksja, zaostrzenia astmy/POChP, niewydolność nadnerczy. Nie odwraca depresji oddechowej; podnosi glikemię.',
+ins:'Insulina krótkodziałająca, wlew 0,1 j./kg/h w DKA. Warunek: K ≥3,3 mmol/l! Najpierw płyny i jonogram; kontroluj glikemię i K co 1–2 h; ryzyko hipoglikemii.',
+nal:'Nalokson 0,04–0,4 mg i.v. miareczkowany. Odwraca depresję oddechową po opioidach. Działa krócej niż wiele opioidów – ryzyko nawrotu, obserwacja kilka godzin; może wywołać zespół odstawienny.',
+gluk:'Glukoza 20%, 50–100 ml i.v. Hipoglikemia (<54 mg/dl) i zatrucia z hipoglikemią (np. amatoksyny). Kontrola glikemii po 15 min.',
+kcl:'Potas i.v. (obwodowo ok. 10 mmol/h, pod kontrolą EKG). Hipokaliemia <3,5 mmol/l. Nigdy bolusem; ostrożnie w niewydolności nerek.',
+mg:'Magnez 2 g i.v. w 15–20 min. Hipomagnezemia, torsade de pointes, hipokaliemia oporna na uzupełnianie. Uwaga: niewydolność nerek, bloki przewodzenia.',
+nac:'N-acetylocysteina i.v. Antidotum w zatruciu paracetamolem; stosowana też w ostrej niewydolności wątroby i zatruciu amatoksynami. Uwaga: reakcje anafilaktoidalne przy szybkim wlewie.',
+weg:'Węgiel aktywny 50 g p.o. Do 1–2 h od połknięcia, przy zachowanej świadomości. Przeciwwskazany: ostre ciała, substancje żrące, niedrożność, zaburzenia świadomości bez zabezpieczenia dróg oddechowych.',
+ond:'Ondansetron 4–8 mg i.v. Lek przeciwwymiotny. Uwaga: wydłuża QT.',
+pant:'Pantoprazol 40–80 mg i.v. Krwawienie z górnego odcinka przewodu pokarmowego, profilaktyka wrzodów stresowych.',
+diaz:'Diazepam 5–10 mg i.v. Drgawki, pobudzenie, zatrucia sympatykomimetykami. Uwaga: depresja oddechowa, nasilana przez alkohol i opioidy.',
+txa:'Kwas traneksamowy 1 g i.v. w 10 min. Krwotok pourazowy (w ciągu 3 h od urazu). Uwaga: ryzyko zakrzepicy.',
+amio:'Amiodaron 300 mg i.v. Migotanie i częstoskurcz komorowy bez tętna, tachyarytmie. Uwaga: hipotonia, bradykardia, wydłużenie QT.',
+esm:'Esmolol i.v. – krótko działający beta-bloker. Tachyarytmie nadkomorowe, przedawkowanie kofeiny i sympatykomimetyków. Uwaga: hipotonia, blok AV, ostra niewydolność serca.',
+atr:'Atropina 0,5–1 mg i.v. Objawowa bradykardia, zatrucia cholinergiczne. Uwaga: może nasilać niedokrwienie i tachykardię.',
+ca:'Glukonian wapnia 10%, 10–20 ml i.v. powoli. Hiperkaliemia ze zmianami EKG, hipokalcemia, zatrucie blokerami kanału wapniowego.',
+dex:'Deksametazon 8 mg i.v. Obrzęk mózgu, zapalenie opon, ciężka astma. Uwaga: hiperglikemia.',
+wenf:'Dwa duże wkłucia obwodowe (14–16G). Niezbędne przed każdym lekiem i.v., płynami i krwią. W urazie i krwotoku zawsze dwa wkłucia.',
+cew:'Cewnik Foleya i godzinowa zbiórka moczu. Monitoruje perfuzję nerek w sepsie i wstrząsie (cel >0,5 ml/kg/h). Uwaga: podejrzenie urazu cewki.',
+sonda:'Sonda żołądkowa: odbarczenie, podawanie węgla. Przeciwwskazana przy podejrzeniu perforacji przełyku, ostrych ciałach w przewodzie pokarmowym i urazie twarzoczaszki.',
+o2w:'Wąsy tlenowe 2–4 l/min. Cel SpO2 94–98% (88–92% w POChP). Przy ciężkiej hipoksemii zwykle za mało.',
+o2m:'Maska z rezerwuarem 10–15 l/min (FiO2 ok. 60–90%). Ciężka hipoksemia, zatrucia gazami, zatorowość. Przy narażeniu najpierw wyprowadź pacjenta ze skażonego miejsca.',
+mon:'Kardiomonitor: EKG, SpO2, ciśnienie, oddechy. Obowiązkowy u niestabilnych pacjentów i po zabiegu; alarmy sygnalizują pogorszenie.',
+grupa:'Grupa krwi i próba krzyżowa. Niezbędne przed operacją i przy krwawieniu.',
+zgoda:'Świadoma zgoda na zabieg i przygotowanie pola operacyjnego. Wymagana przed blokiem poza stanami bezpośredniego zagrożenia życia.',
+dren:'Drenaż opłucnej (V przestrzeń międzyżebrowa, linia pachowa przednia). W odmie prężnej odbarczenie wykonuje się pilnie, przed obrazowaniem.',
+went:'Wspomaganie oddechu workiem lub intubacja. Wskazania: GCS ≤8, bezdech, ciężka hipoksemia lub hiperkapnia, ochrona dróg oddechowych.',
+morf:'Morfologia: WBC 4–10 G/l, Hb 12–16 g/dl (K) i 14–18 g/dl (M), PLT 150–400 G/l. Leukocytoza i neutrofilia sugerują zakażenie; spadek Hb – krwawienie.',
+crp:'CRP <5 mg/l. Wzrasta w zakażeniu i zapaleniu; wartości >100 mg/l sugerują infekcję bakteryjną.',
+pct:'Prokalcytonina <0,5 ng/ml. Wartości >2 ng/ml sugerują posocznicę bakteryjną; pomaga odróżnić zakażenie bakteryjne od wirusowego.',
+mocz:'Badanie ogólne moczu: leukocyty i azotyny – ZUM; glukoza i ketony – cukrzyca/DKA; erytrocyty – kamica lub uraz.',
+jon:'Na 135–145, K 3,5–5,1, Cl 98–107, Mg 0,7–1,1 mmol/l. Zaburzenia potasu grożą arytmią – sprawdź przed insuliną.',
+glu:'Glikemia 70–99 mg/dl na czczo. Poniżej 54 – ciężka hipoglikemia; powyżej 250 z ketonami – podejrzenie DKA.',
+krea:'Kreatynina 0,6–1,2 mg/dl. Wzrost – ostre uszkodzenie nerek (sepsa, odwodnienie); sprawdź przed kontrastem.',
+lip:'Lipaza <60 U/l. Rozpoznanie ostrego zapalenia trzustki: ból plus lipaza ≥3×N i/lub typowy obraz. Swoistsza niż amylaza.',
+amy:'Amylaza <100 U/l. Wzrasta w ostrym zapaleniu trzustki, ale jest mniej swoista niż lipaza.',
+ast:'AST i ALT zwykle <40 U/l. Wartości >1000 U/l – ostre uszkodzenie wątroby (zatrucie, niedokrwienie, wirusy).',
+inr:'INR 0,9–1,2. Wydłużenie: leki przeciwzakrzepowe, niewydolność wątroby, koagulopatia; ważny wskaźnik syntezy wątrobowej.',
+dd:'D-dimery <0,5 mg/l FEU. Wysoka czułość, niska swoistość: wykluczają PE przy niskim ryzyku; podwyższony wynik sam nie rozpoznaje.',
+tn:'hs-troponina: norma ok. <14 ng/l. Dynamika w kolejnych oznaczeniach potwierdza zawał; wzrost bywa też w PE i sepsie.',
+bnp:'NT-proBNP <125 pg/ml wyklucza niewydolność serca; wzrasta też przy przeciążeniu prawej komory w PE.',
+abg:'ABG: pH 7,35–7,45, pCO2 35–45, pO2 >80 mmHg, HCO3 22–26 mmol/l. Szybko ocenia hipoksemię i zaburzenia kwasowo-zasadowe.',
+lac:'Mleczany <2 mmol/l. Wartości >2 oznaczają hipoperfuzję, a >4 – wstrząs wymagający pilnej resuscytacji.',
+ekg:'EKG: rytm, częstość, odcinek ST. Uniesienie ST = STEMI (wykonaj w ≤10 min); S1Q3T3 – PE; szczytowe T – hiperkaliemia.',
+rtg:'RTG klatki: odma, płyn, nacieki, sylwetka serca, powietrze w śródpiersiu. Pierwsze badanie w duszności i urazie klatki.',
+rtgj:'RTG jamy brzusznej: wolne powietrze pod przeponą (perforacja), poziomy płynu (niedrożność), ciała obce.',
+usg:'USG/FAST: wolny płyn w jamie brzusznej i osierdziu, kamica, wyrostek, zastój moczu. Bezpieczne, przyłóżkowe.',
+echo:'Echo przyłóżkowe: EF, kurczliwość, płyn w osierdziu, przeciążenie prawej komory (PE).',
+tkg:'TK głowy bez kontrastu: krwiak, udar krwotoczny, obrzęk. Pilne po urazie głowy, zwłaszcza przy alkoholu maskującym objawy.',
+angio:'Angio-TK klatki: złoty standard rozpoznania PE. Wymaga kontrastu – sprawdź kreatyninę i alergie.',
+tkj:'TK jamy brzusznej z kontrastem: ostre brzuszne, perforacje, krwawienia. Uwaga: kontrast przy ostrym uszkodzeniu nerek.',
+etoh:'Alkohol we krwi (‰). Wartości >3‰ grożą śpiączką i depresją oddechową; alkohol maskuje objawy urazu.'};
+Object.values(ALL).forEach(x=>{x.cost=COST[x.id]||0;x.info=INFO[x.id]});
+const DX=['Ostre zapalenie wyrostka robaczkowego','Zawał serca STEMI ściany dolnej','Ostre zapalenie trzustki','Zatorowość płucna','Kwasica ketonowa w cukrzycy typu 1','Wstrząs septyczny (urosepsa)','Ostre zapalenie pęcherzyka żółciowego','Perforowany wrzód żołądka','Rozwarstwienie aorty','Zapalenie płuc','Niedrożność jelita cienkiego','Krwawienie z górnego odcinka przewodu pokarmowego','Udar niedokrwienny mózgu','Napad padaczkowy / stan padaczkowy','Anafilaksja','Zaostrzenie astmy','Ostra niewydolność serca z obrzękiem płuc','Kolka nerkowa (kamica moczowodu)','Bakteryjne zapalenie opon mózgowo-rdzeniowych','Ciężka hipoglikemia','Migotanie przedsionków z szybką czynnością komór','Pęknięty tętniak aorty brzusznej','Zawał serca NSTEMI','Odma prężna'];
+const DISPO={dom:'Wypis do domu',chir:'Przekaż na Chirurgię',hemo:'Przekaż na Hemodynamikę',wewn:'Przekaż na Oddział Wewnętrzny',oit:'Przekaż na OIT'};
+const DEF={ekg:'Rytm zatokowy, miarowy, bez zmian ostrych.',rtg:'Bez zmian ogniskowych.',usg:'Bez istotnych odchyleń.'};
+const POST=[['mon'],['par','met','mor'],['pwe','nacl']];
+
+const CASES=[
+{n:'Marek Zieliński',age:24,c:'Ból brzucha w prawym dole biodrowym',v0:[78,122,76,98],v1:[118,88,52,93],r:15,rate:.6,surg:1,dx:0,dispo:['chir'],
+h:'S: Ból brzucha od 18 h – początkowo okolica pępka, teraz prawy dół biodrowy. Nudności, jednorazowo wymioty, stan podgorączkowy.\nA: Brak alergii.\nM: Nie przyjmuje leków.\nP: Zdrowy, bez operacji w wywiadzie.\nL: Ostatni posiłek wczoraj rano.\nE: Ból narasta, nasila się przy kaszlu i ruchu.',
+e:'Brzuch: napięcie mięśniowe i tkliwość w prawym dole biodrowym, punkt McBurneya bolesny.\nObjaw Blumberga dodatni. Objaw Rovsinga dodatni. Objaw Psoas dodatni.\nPerystaltyka obecna. Płuca: szmer pęcherzykowy prawidłowy. Serce: tony czyste, rytm miarowy.',
+help:[['wenf'],['pwe','nacl'],['cef','mtz'],['par','met']],
+res:{morf:'WBC 15,8 G/l, neutrofile 82%. Hb 15 g/dl.',crp:'CRP 74 mg/l.',mocz:'Bez cech zakażenia, pojedyncze erytrocyty.',usg:'Pogrubiały (11 mm), niepodatny wyrostek w prawym dole biodrowym, niewielka ilość płynu okołowyrostkowego.',tkj:'Obraz zapalenia wyrostka robaczkowego, bez perforacji.'},
+use:['morf','crp','mocz','usg','lip','tkj','glu','jon','krea'],
+guide:'Rozpoznanie opiera się na objawach, badaniu, CRP/WBC i USG. Po rozpoznaniu: płyny i antybiotyk okołooperacyjny, appendektomia (zwykle laparoskopowa). Przed blokiem: wkłucie, grupa krwi, zgoda, antybiotyk/płyny. Po zabiegu: monitorowanie, analgezja, płyny.',
+death:'Perforacja wyrostka z zapaleniem otrzewnej i sepsą przy braku płynoterapii i antybiotyku.'},
+{n:'Andrzej Kowalczyk',age:58,c:'Ucisk za mostkiem, zimne poty',v0:[72,128,80,97],v1:[38,60,40,86],r:25,rate:.9,dx:1,dispo:['hemo'],
+h:'S: Ucisk za mostkiem od 40 min, zimne poty, nudności, promieniowanie do żuchwy.\nA: Brak.\nM: Amlodypina 5 mg, atorwastatyna 20 mg.\nP: Nadciśnienie, palacz (30 paczkolat).\nL: Obiad 3 h temu.\nE: Ból pojawił się w spoczynku i nie ustępuje.',
+e:'Pacjent blady, spocony, niespokojny. Żyły szyjne poszerzone.\nSerce: tony czyste, bez szmerów, tętno wolne. Płuca: szmer pęcherzykowy prawidłowy, bez rzężeń.\nBrzuch miękki, niebolesny. Obrzęków brak.',
+help:[['mon'],['asa'],['hep'],['wenf']],
+bad:{ntg:[35,'Nitrogliceryna w zawale ściany dolnej z zajęciem prawej komory – gwałtowny spadek ciśnienia!'],fur:[20,'Diuretyk przy zawale prawej komory pogarsza hipotensję.']},
+res:{ekg:'Rytm zatokowy ~52/min. Uniesienie ST w II, III, aVF (III > II), lustrzane obniżenie ST w I i aVL – STEMI ściany dolnej.',tn:'hs-cTnT 480 ng/l (norma < 14), wartość rosnąca.',ckmb:'CK-MB 62 U/l (↑).',echo:'Hipokineza ściany dolnej, EF ok. 45%, poszerzona prawa komora.',rtg:'Sylwetka serca prawidłowa, bez zastoju.',jon:'K 4,2 mmol/l.',krea:'Kreatynina 0,9 mg/dl.'},
+use:['ekg','tn','ckmb','echo','rtg','jon','krea','glu','inr'],
+guide:'STEMI: EKG w ≤10 min, pPCI w ≤90 min, ASA + inhibitor P2Y12 + heparyna. W zawale ściany dolnej z zajęciem prawej komory unikaj azotanów i diuretyków – zależność od obciążenia wstępnego.',
+death:'Wstrząs kardiogenny i bradyarytmia bez rewaskularyzacji.'},
+{n:'Ewa Wiśniewska',age:46,c:'Silny ból nadbrzusza promieniujący do pleców',v0:[84,124,78,98],v1:[124,78,44,92],r:25,rate:.6,dx:2,dispo:['chir','wewn'],
+h:'S: Silny ból nadbrzusza promieniujący do pleców od 10 h, wymioty, wzdęcie.\nA: Brak alergii.\nM: Brak leków stałych.\nP: Kamica pęcherzyka żółciowego, otyłość.\nL: Wczoraj tłusta, obfita kolacja.\nE: Ból narasta, ulga w pozycji siedzącej.',
+e:'Brzuch wzdęty, tkliwy w nadbrzuszu z obroną mięśniową, bez objawów otrzewnowych (Blumberg ujemny, Murphy ujemny).\nSkóra: bez żółtaczki. Płuca: osłabiony szmer u podstawy lewej. Serce: tachykardia, tony czyste.',
+help:[['wenf'],['pwe','nacl'],['par','met','mor'],['mon']],
+res:{lip:'Lipaza 1840 U/l (norma < 60).',amy:'Amylaza 920 U/l.',crp:'CRP 38 mg/l.',usg:'Kamica pęcherzyka żółciowego, przewód żółciowy wspólny 6 mm, trzustka obrzęknięta, niewielka ilość płynu.',glu:'Glukoza 148 mg/dl.',krea:'Kreatynina 1,1 mg/dl.',morf:'WBC 14,2 G/l, Hct 46% (hemokoncentracja).',ast:'AST 96 U/l.',alt:'ALT 110 U/l.',bil:'Bilirubina 1,4 mg/dl.'},
+use:['lip','amy','usg','crp','morf','krea','glu','ast','alt','bil','jon','lac','abg','alb','ggtp','alp','moc','egfr'],
+guide:'Ostre zapalenie trzustki (2 z 3: ból, lipaza ≥3×N, obraz): wczesna, celowana płynoterapia krystaloidami, skuteczna analgezja, wczesne żywienie doustne, antybiotyki tylko przy zakażeniu. TK nie jest rutynowo potrzebne w pierwszych 72 h.',
+death:'Zespół reakcji zapalnej i niewydolność wielonarządowa przy braku resuscytacji płynowej.'},
+{n:'Joanna Mazur',age:34,c:'Nagła duszność i kłucie w klatce piersiowej',v0:[88,124,78,97],v1:[140,70,40,76],r:30,rate:.8,dx:3,dispo:['oit'],
+h:'S: Nagła duszność i kłujący ból po prawej stronie klatki od 2 h, kaszel, jednorazowo ciemna plwocina.\nA: Brak.\nM: Doustna antykoncepcja hormonalna.\nP: Zdrowa; lot 9 h przed 3 dniami.\nL: Ostatni posiłek 4 h temu.\nE: Objawy nasilają się przy wdechu.',
+e:'Tachypnoe, pacjentka niespokojna. Płuca: szmer pęcherzykowy prawidłowy, bez rzężeń i świstów.\nSerce: tachykardia, akcentowany II ton nad tętnicą płucną.\nKończyny: obrzęk i tkliwość lewej łydki, objaw Homansa dodatni. Brzuch bez zmian.',
+help:[['o2w','o2m'],['hep'],['mon'],['wenf']],
+bad:{fur:[15,'Diuretyk w zatorowości płucnej zmniejsza obciążenie wstępne prawej komory – spadek rzutu.']},
+res:{dd:'D-dimery 6,4 mg/l FEU (norma < 0,5).',angio:'Skrzeplina w tętnicach płucnych obustronnie, PK większa od LK.',ekg:'Tachykardia zatokowa 112/min, S1Q3T3, ujemne T w V1–V3.',echo:'Poszerzona prawa komora, TAPSE 11 mm, spłaszczenie przegrody.',abg:'pH 7,47, pO2 58 mmHg, pCO2 30 mmHg – hipoksemia.',tn:'hs-cTnT 38 ng/l (lekko ↑).',bnp:'NT-proBNP 1450 pg/ml (↑).',rtg:'Bez nacieków, niewielkie uniesienie prawej kopuły przepony.',krea:'Kreatynina 0,8 mg/dl.'},
+use:['dd','angio','ekg','echo','abg','tn','bnp','rtg','krea','morf','inr','aptt'],
+guide:'PE wysokiego ryzyka (ESC 2019): niezwłocznie heparyna niefrakcjonowana, tlenoterapia, ostrożna płynoterapia (≤500 ml), Angio-TK lub echo; przy niestabilności – leczenie trombolityczne. Unikaj diuretyków.',
+death:'Ostra niewydolność prawej komory i zatrzymanie krążenia w masywnej zatorowości płucnej.'},
+{n:'Piotr Lewandowski',age:19,c:'Wymioty, pragnienie, głęboki oddech',v0:[92,118,74,98],v1:[142,72,40,91],r:25,rate:.6,dx:4,dispo:['oit'],
+h:'S: Od 2 dni pragnienie i wielomocz, od wczoraj wymioty i ból brzucha, osłabienie.\nA: Brak.\nM: Insulina – pominął dawki od 2 dni.\nP: Cukrzyca typu 1 od 8 lat.\nL: Od wczoraj nic nie jadł.\nE: Infekcja górnych dróg oddechowych w zeszłym tygodniu.',
+e:'Pacjent odwodniony, suche śluzówki, obniżony turgor skóry. Oddech głęboki, przyspieszony (Kussmaul), zapach acetonu z ust.\nBrzuch miękki, lekko tkliwy rozlanie, bez objawów otrzewnowych. Płuca czyste. Serce: tachykardia.',
+help:[['wenf'],['pwe','nacl'],['ins'],['mon']],
+bad:{ins:[30,'Insulina bez znajomości potasu – ryzyko hipokaliemii i arytmii. Najpierw jonogram!',['jon']]},
+res:{glu:'Glukoza 520 mg/dl.',abg:'pH 7,12; HCO3 8 mmol/l; pCO2 22 mmHg; BE −20.',jon:'Na 132; K 5,4 (całkowity deficyt K spadnie po insulinie); Cl 98 mmol/l.',mocz:'Glukoza +++, ketony +++.',krea:'Kreatynina 1,5 mg/dl.',moc:'Mocznik 68 mg/dl.',ekg:'Tachykardia zatokowa, szczytowe załamki T.',lac:'Mleczany 2,8 mmol/l.'},
+use:['glu','jon','abg','mocz','krea','moc','ekg','lac','morf','crp'],
+guide:'DKA: płyny 1–1,5 l w 1. godzinie, kontrola K przed insuliną (K < 3,3 – wstrzymaj insulinę i uzupełnij potas), insulina 0,1 j./kg/h, glikemia i gazometria co 1–2 h.',
+death:'Zatrzymanie krążenia w przebiegu ciężkiej kwasicy i zaburzeń potasu.'},
+{n:'Halina Kaczmarek',age:72,c:'Gorączka, splątanie, ból w okolicy lędźwiowej',v0:[96,112,64,96],v1:[140,58,30,84],r:40,rate:1,dx:5,dispo:['oit'],
+h:'S: Od 2 dni gorączka do 39,5°C z dreszczami, ból w prawej okolicy lędźwiowej, pieczenie przy mikcji; dziś splątanie.\nA: Brak.\nM: Lizynopryl, metformina.\nP: Nadciśnienie, cukrzyca typu 2, nawracające ZUM.\nL: Dziś nic nie jadła.\nE: Objawy dyzuryczne od tygodnia (wg córki).',
+e:'Pacjentka senna, splątana. Skóra gorąca, nawrót kapilarny wydłużony.\nObjaw Goldflama dodatni po prawej. Brzuch miękki, tkliwość nad spojeniem łonowym.\nPłuca bez zmian osłuchowych. Serce: tachykardia, bez szmerów.',
+help:[['wenf'],['pwe','nacl'],['cef'],['nor'],['mon'],['cew']],
+bad:{nor:[15,'Noradrenalina bez wcześniejszej resuscytacji płynowej – hipowolemia nadal nieleczona.',['pwe','nacl']]},
+res:{lac:'Mleczany 5,8 mmol/l.',mocz:'Leukocyty i azotyny dodatnie, liczne bakterie, ropomocz.',pct:'PCT 38 ng/ml.',crp:'CRP 245 mg/l.',morf:'WBC 21 G/l z przesunięciem w lewo, PLT 98 G/l.',krea:'Kreatynina 2,3 mg/dl (AKI).',abg:'pH 7,28; HCO3 14; pCO2 29 mmHg.',usg:'Poszerzony prawy układ kielichowo-miedniczkowy, zastój moczu.'},
+use:['lac','morf','crp','pct','mocz','krea','abg','usg','jon','glu','rtg','moc'],
+guide:'Sepsa (SSC 2021): antybiotyk empiryczny w ≤1 h, 30 ml/kg krystaloidów w pierwszych 3 h, noradrenalina 1. rzutu przy MAP < 65 mmHg mimo płynów, pilne odbarczenie ogniska (zastój moczu).',
+death:'Wstrząs septyczny z niewydolnością wielonarządową – zbyt późna płynoterapia i antybiotyk.'}
+];
+
+const dxList=n=>{const a=[...DX];n.custom.forEach(c=>{if(c.dxName&&!a.includes(c.dxName))a.push(c.dxName)});return a};
+const dxOk=(c,l,i)=>i!==null&&l[i]===(c.dxName||DX[c.dx]);
+const ADD={'Alicja Nowicka':[['nal'],['went']],'Tomasz Wrona':[['dren']],'Genowefa Kozłowska':[['gluk'],['nac']],'Wiktor Szymański':[['kcl'],['mg']]};
+const IV=['pwe','nacl','par','met','mor','cef','mtz','nor','hep','fur','hyd','ins','nal','gluk','kcl','mg','nac','ond','pant','diaz','txa','amio','esm','atr','ca','dex'];
+const fmt=m=>{const t=480+m;return String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const vit=p=>{const c=p.c,v=c.v0.map((a,i)=>Math.round(a+(c.v1[i]-a)*p.risk/100)),h=ids=>gAny(p,ids,p.mark);if(h(['o2m']))v[3]=Math.min(99,v[3]+8);else if(h(['o2w']))v[3]=Math.min(98,v[3]+4);const fl=Math.min(3,p.g.filter(x=>(x.id==='pwe'||x.id==='nacl')&&x.at>=p.mark).length);if(fl&&v[1]<c.v0[1]){v[1]=Math.min(c.v0[1],v[1]+6*fl);v[2]=Math.min(c.v0[2],v[2]+4*fl)}if(h(['nor'])){v[1]+=15;v[2]+=9}if(h(['par','met','mor'])&&v[0]>c.v0[0])v[0]=Math.max(c.v0[0],v[0]-5);if(h(['esm','amio'])&&v[0]>110)v[0]-=25;return v};
+const gAny=(p,ids,from=0)=>p.g.some(x=>ids.includes(x.id)&&x.at>=from);
+const rdy=(p,id,clock)=>p.o[id]!==undefined&&p.o[id]<=clock;
+const names=g=>g.map(i=>ALL[i].name).join(' lub ');
+const sev=r=>r<25?0:r<60?1:2;
+const poolOf=n=>[...CASES,...n.custom];
+function newPatient(n){
+ const pool=poolOf(n);let idx=n.next%pool.length;
+ for(let k=0;k<pool.length;k++){const i=(n.next+k)%pool.length;if(!n.beds.some(b=>b&&b.c.n===pool[i].n)){idx=i;break}}
+ n.next=(idx+1)%pool.length;const c0=pool[idx];const c={...c0,help:[...(c0.help||[]),...(ADD[c0.n]||[])]};
+ return{c,adm:n.clock,mark:0,stage:'ed',risk:c.r,rate:c.rate,o:{},sn:[],g:[],dx:null,traps:[],rej:0,log:[[n.clock,'Przyjęcie pacjenta: '+c.n+', '+c.age+' l.']],alert:null};
+}
+function finish(n,p,disp){
+ const c=p.c,dead=!!p.dead,r=[];
+ const frac=c.help.filter(g=>gAny(p,g)).length/c.help.length;
+ const miss=c.help.filter(g=>!gAny(p,g)).map(names);
+ const dl=dxList(n),dxo=dxOk(c,dl,p.dx),cn=c.dxName||DX[c.dx];r.push(['Trafność diagnozy',dxo?25:0,25,p.dx===null?'Nie postawiono diagnozy.':'Twoja diagnoza: '+dl[p.dx]+(dxo?' – trafna.':'. Prawidłowa: '+cn+'.')]);
+ r.push(['Skuteczność leczenia',Math.round(30*frac),30,miss.length?'Brakowało: '+miss.join('; ')+'.':'Zastosowano wszystkie kluczowe elementy leczenia.']);
+ r.push(['Stabilizacja parametrów',dead?0:p.risk<30?20:p.risk<60?8:0,20,dead?'Pacjent zmarł.':'Końcowe parametry: HR '+vit(p)[0]+', RR '+vit(p)[1]+'/'+vit(p)[2]+', SpO2 '+vit(p)[3]+'%.']);
+ const first=p.g.filter(x=>c.help.some(g=>g.includes(x.id))).map(x=>x.at).sort((a,b)=>a-b)[0];
+ let ord=0,oc='';
+ if(c.surg){ord=Math.max(0,10-5*p.rej);oc=p.stage==='closed'&&p.ret?(p.rej?'Blok odrzucił pacjenta '+p.rej+'× – brak przygotowania przedoperacyjnego.':'Przygotowanie przedoperacyjne kompletne za pierwszym razem.'):'Pacjent nie trafił na blok.'}
+ else{ord=first!==undefined&&first-p.adm<=30?10:first!==undefined&&first-p.adm<=60?5:0;oc=first===undefined?'Nie podano kluczowych leków.':'Pierwsze kluczowe leczenie po '+(first-p.adm)+' min.'}
+ r.push(['Kolejność i czas działań',ord,10,oc]);
+ const un=Object.keys(p.o).filter(id=>!c.use.includes(id)).map(id=>ALL[id].name);
+ r.push(['Zbędne badania',-Math.min(10,2*un.length),0,un.length?'Zbędne: '+un.join(', ')+'.':'Brak zbędnych badań.']);
+ r.push(['Pułapki lekowe',-15*p.traps.length,0,p.traps.length?p.traps.map(i=>ALL[i].name).join(', ')+'.':'Bez błędów farmakologicznych.']);
+ const dok=disp&&c.dispo.includes(disp);
+ r.push(['Dyspozycja końcowa',dok?15:0,15,dead?'—':disp?DISPO[disp]+(dok?' – właściwa.':' – niewłaściwa. Zalecane: '+c.dispo.map(d=>DISPO[d]).join(' / ')+'.'):'—']);
+ let t=Math.max(0,Math.min(100,r.reduce((a,x)=>a+x[1],0)));if(dead)t=Math.min(t,15);
+ const cs=a=>a.reduce((s,id)=>s+((ALL[id]&&ALL[id].cost)||0),0),cT=cs(Object.keys(p.o)),cD=cs(p.g.map(x=>x.id)),cB=p.ret?8500:0,cS=Math.round((n.clock-p.adm)/60*150);p.rep={r,total:t,unn:un,tod:p.tod,cost:{t:cT,d:cD,b:cB,s:cS,sum:cT+cD+cB+cS}};p.stage='closed';p.disp=disp||null;
+ n.xp+=t;n.done++;if(dead)n.deaths++;
+ p.log.push([n.clock,dead?'Zgon pacjenta.':'Zamknięcie przypadku: '+DISPO[disp]+'.']);
+}
+function tick(n,dt){
+ for(let i=0;i<dt;i++){
+  n.clock++;
+  n.beds.forEach((p,bi)=>{
+   if(!p||p.stage==='closed')return;
+   if(p.stage==='or'){if(n.clock>=p.ret){p.stage='post';p.mark=n.clock;p.risk=25;p.rate=.35;p.alert='Pacjent wrócił z bloku – oceń parametry, ból i płyny.';p.log.push([n.clock,'Powrót z bloku operacyjnego. Stan pooperacyjny.'])}return}
+   const gr=p.stage==='post'?POST:p.c.help;
+   const f=gr.filter(g=>gAny(p,g,p.mark)).length/gr.length;
+   const old=sev(p.risk);
+   p.risk=Math.max(0,Math.min(100,p.risk+p.rate*(1-1.3*f)));
+   if(p.risk>=100){p.dead=true;p.tod=n.clock;finish(n,p,null);return}
+   const ns=sev(p.risk);
+   if(ns>old){p.alert=ns==2?'Pielęgniarka: stan krytyczny – hipotensja, tachykardia, spada saturacja!':'Pielęgniarka: pogarszają się parametry pacjenta.';p.log.push([n.clock,p.alert])}
+  });
+ }
+}
+const seen=(n,bi)=>{const p=n.beds[bi];if(p){p.sn=Object.keys(p.o).filter(id=>p.o[id]<=n.clock);p.alert=null}};
+function init(){const n={clock:0,beds:[],next:0,xp:0,done:0,deaths:0,custom:[],toast:''};for(let i=0;i<4;i++)n.beds.push(newPatient(n));return n}
+function load(){try{const s=localStorage.getItem(KEY);if(s){const o=JSON.parse(s);if(o&&o.beds)return o}}catch(e){}return init()}
+const rankOf=xp=>[...RANKS].reverse().find(r=>xp>=r[1]);
+const vcol=(k,v)=>k===0?(v>115||v<50?'text-warn':''):k===1?(v<85?'text-crit':v<100?'text-warn':''):k===3?(v<90?'text-crit':v<94?'text-warn':''):'';
+
+function Avatar({p}){const a=p.c.age,f=/a$/.test(p.c.n.split(' ')[0]),d=p.dead,sk=d?'#8d98a5':p.risk>=60?'#86a9bd':p.risk>=25?'#e6c7b3':'#f1cba9',hr=a>=65?'#d3d9df':f?'#6b3f2a':'#3a2a22',k=a<15?.72:1,o2=gAny(p,['o2w','o2m']),iv=gAny(p,['wenf']);return <svg viewBox="0 0 48 72" width="38" height="57" aria-hidden="true" className="shrink-0"><g transform={`translate(24 72) scale(${k}) translate(-24 -72)`}><rect x="15" y="54" width="7" height="17" rx="3" fill={sk}/><rect x="26" y="54" width="7" height="17" rx="3" fill={sk}/><rect x="7" y="28" width="6" height="22" rx="3" fill={sk}/><rect x="35" y="28" width="6" height="22" rx="3" fill={sk}/><rect x="11" y="26" width="26" height="32" rx="8" fill={p.stage==='or'?'#3f5f82':'#5f8fbf'}/>{f&&<path d="M11 15Q11 2 24 2Q37 2 37 15L37 30Q33 22 33 15L15 15Q15 22 11 30Z" fill={hr}/>}<circle cx="24" cy="15" r="10" fill={sk}/><path d={f?'M13 14Q14 3 24 3Q34 3 35 14Q30 8 24 8Q18 8 13 14Z':'M14 13Q16 4 24 4Q32 4 34 13Q28 9 24 9Q20 9 14 13Z'} fill={hr}/>{d?<path d="M18 15h4M26 15h4" stroke="#222" strokeWidth="1.5"/>:<><circle cx="20" cy="15" r="1.4" fill="#222"/><circle cx="28" cy="15" r="1.4" fill="#222"/></>}{o2&&<path d="M17 19Q24 27 31 19Z" fill="#bfe3f5" stroke="#6fb5d6"/>}{iv&&<path d="M41 44v-12" stroke="#86d4b5" strokeWidth="2"/>}</g></svg>}
+function Info({id}){const[o,s]=useState(false);const x=ALL[id];return <><button onClick={()=>s(!o)} aria-label="Ściągawka" title="Ściągawka" className="rounded-full border border-line w-7 h-7 text-xs text-sele hover:bg-steel shrink-0">i</button>{o&&<div className="basis-full rounded bg-ink border border-sele/40 p-2 text-sm leading-relaxed"><b className="text-sele">{x.name}</b> – {x.info||'Badanie pomocnicze: interpretuj wynik w kontekście objawów i innych badań.'}</div>}</>}
+function Tile({p,i,on,S,click,admit}){
+ if(!p)return <div className="rounded-lg border border-dashed border-line p-4 flex flex-col justify-between min-h-[170px]"><div className="text-mist text-sm">Boks {i+1} – wolny</div><button onClick={admit} className="rounded bg-sele text-ink font-semibold py-2 text-sm hover:brightness-110">Przyjmij nowego pacjenta</button></div>;
+ const v=vit(p),unseen=Object.keys(p.o).filter(id=>p.o[id]<=S.clock&&!p.sn.includes(id)).length;
+ const st=p.stage==='closed'?(p.dead?'zgon':'zamknięty'):p.stage==='or'?'na bloku':p.stage==='post'&&p.risk<40?'po zabiegu':['stabilny','pogarsza się','krytyczny'][sev(p.risk)];
+ const col=p.stage==='or'?'bg-mist':p.stage==='closed'?'bg-line':p.stage==='post'&&p.risk<40?'bg-sele':['bg-sele','bg-warn','bg-crit'][sev(p.risk)];
+ return <button onClick={click} className={'text-left rounded-lg border p-3 min-h-[170px] transition '+(on?'border-sele bg-steel':'border-line bg-navy hover:bg-steel/60')}>
+  <div className="flex justify-between items-start gap-2"><div className="flex gap-2"><Avatar p={p}/><div><div className="text-xs text-mist">Boks {i+1}</div><div className="font-semibold leading-tight">{p.c.n}, {p.c.age} l.</div></div></div>
+   {(unseen>0||p.alert)&&<span title="Nowe wyniki lub zgłoszenie pielęgniarki" className="text-warn text-lg leading-none">🔔{unseen>0&&<sup className="text-xs ml-0.5">{unseen}</sup>}</span>}</div>
+  <div className="text-sm text-mist mt-1 min-h-[2.5rem]">{p.c.c}</div>
+  <div className="grid grid-cols-3 gap-1 text-center my-2 text-sm tabular-nums">
+   <div className={vcol(0,v[0])}>HR<br/><b>{v[0]}</b></div><div className={vcol(1,v[1])}>BP<br/><b>{v[1]}/{v[2]}</b></div><div className={vcol(3,v[3])}>SpO2<br/><b>{v[3]}%</b></div></div>
+  <div className="h-1.5 rounded bg-ink overflow-hidden"><div className={'h-full '+col} style={{width:(p.stage==='or'?100:Math.max(6,p.risk))+'%'}}/></div>
+  <div className="text-xs mt-1 text-mist">{st}{p.stage==='or'&&' – powrót ok. '+fmt(p.ret)}</div>
+ </button>;
+}
+const Btn=({children,...r})=><button {...r} className={'rounded border px-2.5 py-1.5 text-sm text-left transition '+(r.disabled?'border-line/50 text-mist/50 cursor-default':'border-line hover:border-sele hover:bg-steel')+(r.on?' border-sele bg-steel':'')}>{children}</button>;
+
+function App(){
+ const [S,setS]=useState(load);const [sel,setSel]=useState(0);const [tab,setTab]=useState('karta');const [q]=useState(()=>Q[Math.floor(Math.random()*Q.length)]);const [rs,setRs]=useState(false);const [bo,setBo]=useState(false);
+ useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},[S]);
+ const p=S.beds[sel];const dxs=dxList(S);const notes=[];S.beds.forEach((b,i)=>{if(!b)return;Object.keys(b.o).filter(id=>b.o[id]<=S.clock&&!b.sn.includes(id)).forEach(id=>notes.push([i,'Boks '+(i+1)+': gotowy wynik – '+(ALL[id]?ALL[id].name:id)]));if(b.alert)notes.push([i,'Boks '+(i+1)+': '+b.alert])});
+ const act=(dt,fn,bi=sel)=>setS(s=>{const n=clone(s);const pp=n.beds[bi];n.toast=pp?fn(n,pp)||'':'';tick(n,dt);seen(n,sel);return n});
+ const order=id=>act(2,(n,p)=>{if(p.o[id]!==undefined)return;p.o[id]=n.clock+ALL[id].min;p.log.push([n.clock,'Zlecono: '+ALL[id].name])});
+ const give=(id,dt)=>{if(IV.includes(id)&&!gAny(p,['wenf']))return setS(s=>({...s,toast:'Nie można podać leku dożylnego – pacjent nie ma założonego wkłucia obwodowego. Najpierw zleć wkłucia.'}));act(dt,(n,p)=>{
+  const gr0=(p.stage==='post'?POST:p.c.help).find(g=>g.includes(id)&&!gAny(p,g,p.mark));if(gr0&&!['wenf','mon','cew','grupa'].includes(id))p.risk=Math.max(0,p.risk-10);
+  p.g.push({id,at:n.clock});p.log.push([n.clock,'Wykonano zlecenie: '+ALL[id].name]);
+  const b=p.c.bad&&p.c.bad[id];
+  if(b){const ok=b[2]&&b[2].some(x=>gAny(p,[x])&&x!==id||rdy(p,x,n.clock));if(!ok){p.risk=Math.min(99,p.risk+b[0]);p.traps.push(id);p.log.push([n.clock,'Powikłanie: '+b[1]]);return'⚠ '+b[1]}}});}
+ const toOR=()=>act(5,(n,p)=>{
+  const m=[];if(!gAny(p,['wenf']))m.push('wkłucia obwodowego');if(!gAny(p,['grupa']))m.push('grupy krwi i próby krzyżowej');if(!gAny(p,['zgoda']))m.push('zgody i przygotowania pola operacyjnego');if(!gAny(p,['cef','mtz','pwe','nacl']))m.push('antybiotyku lub płynów');
+  if(m.length){p.rej++;p.log.push([n.clock,'Blok odrzucił pacjenta – brak: '+m.join(', ')]);return'Blok operacyjny odrzuca pacjenta. Brakuje: '+m.join(', ')+'. Stracono 5 minut.'}
+  p.stage='or';p.ret=n.clock+70;p.log.push([n.clock,'Przekazano na blok operacyjny.']);return'Pacjent na bloku operacyjnym. Powrót ok. '+fmt(p.ret)+'.'});
+ const dispose=d=>act(2,(n,p)=>finish(n,p,d));
+ const dismiss=bi=>setS(s=>{const n=clone(s);n.beds[bi]=null;n.toast='';return n});
+ const admit=bi=>{setS(s=>{const n=clone(s);n.beds[bi]=newPatient(n);n.toast='Przyjęto nowego pacjenta do Boksu '+(bi+1)+'.';return n});setSel(bi);setTab('karta')};
+ const pick=i=>{setSel(i);setS(s=>{const n=clone(s);seen(n,i);return n})};
+ const doImport=e=>{
+  const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{try{const a=JSON.parse(rd.result);if(!Array.isArray(a))throw 0;
+   const ok=a.filter(x=>x&&x.n&&x.c&&x.h&&x.e).map(x=>({age:50,v0:[80,120,78,98],v1:[120,80,45,90],r:20,rate:.4,dx:0,dispo:['wewn'],help:[],res:{},use:[],bad:{},guide:'',death:'Pogorszenie stanu bez adekwatnego leczenia.',...x}));
+   setS(s=>({...s,custom:[...s.custom,...ok],toast:'Zaimportowano pacjentów: '+ok.length+'. Pojawią się w rotacji (wymagane pola: n, c, h, e).'}))}catch(err){setS(s=>({...s,toast:'Nieprawidłowy plik JSON – oczekiwana tablica pacjentów.'}))}};
+  rd.readAsText(f);e.target.value='';
+ };
+ const rk=rankOf(S.xp),nxt=RANKS.find(r=>r[1]>S.xp);
+ const repBed=S.beds.findIndex(b=>b&&b.stage==='closed');
+ const rp=repBed>=0?S.beds[repBed]:null;
+ const tabs=[['karta','Wywiad i badanie'],['badania','Badania'],['zlec','Zlecenia i leki'],['dec','Decyzje'],['log','Dziennik']];
+ const stageName=p?{ed:'Etap 1–2: diagnostyka i leczenie',or:'Na bloku operacyjnym',post:'Etap 3: nadzór pooperacyjny',closed:'Zamknięty'}[p.stage]:'';
+ return <div className="max-w-6xl mx-auto px-3 pb-10">
+  <div className="fixed right-3 z-40" style={{top:'calc(env(safe-area-inset-top,0px) + 10px)'}}><button onClick={()=>setBo(!bo)} aria-label="Powiadomienia" className="rounded-full bg-steel border border-line w-11 h-11 text-xl relative">🔔{notes.length>0&&<span className="absolute -top-1 -right-1 bg-crit text-ink text-xs font-bold rounded-full min-w-[20px] h-5 px-1">{notes.length}</span>}</button>{bo&&<div className="absolute right-0 mt-2 w-72 max-h-80 overflow-y-auto rounded-lg border border-sele bg-navy shadow-xl p-2 text-sm">{notes.length?notes.map((x,i)=><button key={i} onClick={()=>{pick(x[0]);setTab('badania');setBo(false)}} className="block w-full text-left p-2 rounded hover:bg-steel">{x[1]}</button>):<div className="p-2 text-mist">Brak nowych powiadomień.</div>}</div>}</div><header className="py-4 border-b border-line flex flex-wrap gap-3 justify-between items-end">
+   <div><h1 className="text-xl font-semibold">Szpital Kliniczny</h1><div className="text-sm text-mist">Oddział Ratunkowy i Diagnostyczny</div></div>
+   <div className="serif italic text-lg text-sele max-w-md">„{q}”</div>
+   <div className="text-right text-sm"><div className="text-2xl font-semibold tabular-nums">{fmt(S.clock)}</div><div className="text-mist">{rk[0]} · {S.xp} pkt{nxt&&' (do awansu: '+(nxt[1]-S.xp)+')'}</div><div className="text-mist">Przypadki: {S.done}, zgony: {S.deaths}</div></div>
+  </header>
+  <div className="flex flex-wrap gap-2 py-3 text-sm items-center">
+   <label className="rounded border border-line px-2.5 py-1.5 cursor-pointer hover:border-sele">Importuj bazę pacjentów (JSON)<input type="file" accept=".json,application/json" className="hidden" onChange={doImport}/></label>
+   <button onClick={()=>{if(rs){setS(init());setSel(0);setRs(false)}else setRs(true)}} className="rounded border border-line px-2.5 py-1.5 hover:border-crit">{rs?'Na pewno? Kliknij ponownie':'Nowa zmiana (reset postępów)'}</button>
+   <span className="text-mist">Każda akcja przesuwa zegar oddziału – pozostali pacjenci nie czekają.</span>
+  </div>
+  <section aria-label="Tablica Oddziału"><h2 className="text-sm text-mist mb-2">Tablica Oddziału</h2>
+   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">{S.beds.map((b,i)=><Tile key={i} p={b} i={i} S={S} on={i===sel} click={()=>pick(i)} admit={()=>admit(i)}/>)}</div></section>
+  {S.toast&&<div className="mt-3 rounded border border-warn/60 bg-warn/10 px-3 py-2 text-sm">{S.toast}</div>}
+  {p&&p.alert&&<div className="mt-3 rounded border border-crit/60 bg-crit/10 px-3 py-2 text-sm">🔔 {p.alert}</div>}
+  <section className="mt-4 rounded-lg border border-line bg-navy">
+  {!p?<div className="p-6 text-mist">Boks {sel+1} jest wolny. Przyjmij nowego pacjenta, aby zacząć.</div>:<>
+   <div className="p-3 border-b border-line flex flex-wrap justify-between gap-2"><div className="flex items-center gap-3"><Avatar p={p}/><div><b>Boks {sel+1}: {p.c.n}, {p.c.age} l.</b> <span className="text-mist">– {p.c.c}</span><div className="text-sm tabular-nums mt-0.5">HR <b>{vit(p)[0]}</b> · BP <b>{vit(p)[1]}/{vit(p)[2]}</b> · SpO2 <b>{vit(p)[3]}%</b></div></div></div><div className="text-sm text-sele">{stageName}</div></div>
+   <div className="flex flex-wrap gap-1 p-2 border-b border-line">{tabs.map(([k,l])=><button key={k} onClick={()=>setTab(k)} className={'px-3 py-1.5 rounded text-sm '+(tab===k?'bg-sele text-ink font-semibold':'text-mist hover:bg-steel')}>{l}</button>)}</div>
+   <div className="p-4">
+   {tab==='karta'&&<div className="grid md:grid-cols-2 gap-6 leading-relaxed"><div><h3 className="font-semibold text-sele mb-1">Wywiad SAMPLE</h3><p className="whitespace-pre-line">{p.c.h}</p></div><div><h3 className="font-semibold text-sele mb-1">Badanie przedmiotowe</h3><p className="whitespace-pre-line">{p.c.e}</p></div></div>}
+   {tab==='badania'&&<div className="space-y-5">{Object.entries(TESTS).map(([cat,a])=><div key={cat}><h3 className="font-semibold text-sele mb-2">{cat}</h3><div className="grid sm:grid-cols-2 gap-2">{a.map(([id,name,min])=>{const t=p.o[id];const done=t!==undefined&&t<=S.clock;
+    return <div key={id} className="rounded border border-line p-2"><div className="flex flex-wrap gap-1 items-start"><Btn disabled={t!==undefined||p.stage==='closed'||p.stage==='or'} onClick={()=>order(id)}>{name} <span className="text-mist">· {ALL[id].min} min · {ALL[id].cost} zł</span></Btn><Info id={id}/></div>
+    {t!==undefined&&<div className={'text-sm mt-1 '+(done?'':'text-mist')}>{done?(p.c.res[id]||DEF[id]||'Wynik w granicach normy.'):'W toku – gotowe ok. '+fmt(t)}</div>}</div>})}</div></div>)}</div>}
+   {tab==='zlec'&&<div className="grid md:grid-cols-2 gap-6">
+    {[['Zlecenia dla pielęgniarek',NURS],['Apteczka',DRUGS]].map(([t,a])=><div key={t}><h3 className="font-semibold text-sele mb-2">{t}</h3><div className="flex flex-col gap-2">{a.map(([id,name,min])=>{const n=p.g.filter(x=>x.id===id).length;const nv=IV.includes(id)&&!gAny(p,['wenf']);return <div key={id} className="flex flex-wrap gap-1 items-start"><Btn disabled={p.stage==='closed'||p.stage==='or'||nv} onClick={()=>give(id,min)}>{name} <span className="text-mist">· {min} min · {ALL[id].cost} zł{nv&&' · wymaga wkłucia'}{n>0&&' · wykonano ×'+n}</span></Btn><Info id={id}/></div>})}</div></div>)}</div>}
+   {tab==='dec'&&<div className="space-y-5">
+    <div><h3 className="font-semibold text-sele mb-2">Etap 1 – diagnoza</h3><div className="grid sm:grid-cols-2 gap-2">{dxs.map((d,i)=><Btn key={i} on={p.dx===i} disabled={p.stage==='closed'||p.stage==='or'} onClick={()=>act(1,(n,pp)=>{pp.dx=i;pp.log.push([n.clock,'Rozpoznanie: '+d])})}>{d}</Btn>)}</div></div>
+    {p.c.surg&&<div><h3 className="font-semibold text-sele mb-2">Etap 2 – blok operacyjny</h3><p className="text-sm text-mist mb-2">Blok przyjmie pacjenta tylko po pełnym przygotowaniu przedoperacyjnym.</p><Btn disabled={p.stage!=='ed'||!dxOk(p.c,dxs,p.dx)} onClick={toOR}>Przekaż na blok operacyjny</Btn></div>}
+    {p.c.surg&&p.stage==='post'&&<div className="text-sm text-mist">Etap 3: skontroluj parametry, podaj leki przeciwbólowe i płyny, dopiero potem podejmij decyzję o przekazaniu.</div>}
+    <div><h3 className="font-semibold text-sele mb-2">Dyspozycja końcowa</h3><div className="grid sm:grid-cols-2 gap-2">{Object.entries(DISPO).map(([k,l])=><Btn key={k} disabled={p.stage==='closed'||p.stage==='or'||(p.c.surg&&p.stage!=='post')} onClick={()=>dispose(k)}>{l}</Btn>)}</div></div></div>}
+   {tab==='log'&&<ul className="text-sm space-y-1">{[...p.log].reverse().map((l,i)=><li key={i}><span className="text-mist tabular-nums">{fmt(l[0])}</span> {l[1]}</li>)}</ul>}
+   </div></>}
+  </section>
+  {rp&&<div className="fixed inset-0 z-50 bg-black/70 overflow-y-auto p-3"><div className="max-w-2xl mx-auto my-4 rounded-lg border border-line bg-navy p-5">
+   {rp.dead&&<div className="rounded border border-crit bg-crit/15 p-3 mb-4"><div className="text-xl font-semibold text-crit">Zgon pacjenta (Czas zgonu: {fmt(rp.tod)})</div><p className="text-sm mt-1">{rp.c.death} Pacjent nie otrzymał wystarczającej reakcji na pogarszające się parametry.</p></div>}
+   <h2 className="text-lg font-semibold">Ocena końcowa – {rp.c.n}</h2><div className="text-3xl font-semibold text-sele my-2">{rp.rep.total}/100</div>
+   <div className="space-y-2">{rp.rep.r.map((x,i)=><div key={i} className="border-b border-line pb-2"><div className="flex justify-between"><span>{x[0]}</span><b className={x[1]<0?'text-crit':'text-sele'}>{x[1]}{x[2]?' / '+x[2]:''}</b></div><div className="text-sm text-mist">{x[3]}</div></div>)}</div>
+   {rp.rep.cost&&<div className="mt-3 text-sm"><b className="text-sele">Koszt leczenia: {rp.rep.cost.sum.toLocaleString('pl-PL')} zł</b><div className="text-mist">Badania {rp.rep.cost.t} zł · leki i procedury {rp.rep.cost.d} zł · blok operacyjny {rp.rep.cost.b} zł · pobyt na SOR {rp.rep.cost.s} zł (wyceny orientacyjne)</div></div>}<div className="mt-4 rounded bg-steel p-3 text-sm"><b className="text-sele">Ściągawka z wytycznych</b><p className="mt-1">{rp.c.guide}</p></div>
+   <button onClick={()=>dismiss(repBed)} className="mt-4 rounded bg-sele text-ink font-semibold px-4 py-2">Zamknij raport i zwolnij łóżko</button></div></div>}
+ </div>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
